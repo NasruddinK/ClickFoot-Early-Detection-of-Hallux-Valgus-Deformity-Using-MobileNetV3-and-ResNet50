@@ -1,0 +1,38 @@
+{
+  "expo": {
+    "name": "HV Detection",
+    "slug": "hv-detection",
+    "scheme": "hvdetect",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "The camera is used to capture foot images for Hallux Valgus detection and to take a profile photo.",
+        "NSPhotoLibraryUsageDescription": "The photo library is used to upload foot images and profile pictures."
+      }
+    },
+    "android": {
+      "permissions": ["android.permission.CAMERA"]
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      [
+        "expo-camera",
+        { "cameraPermission": "Allow HV Detection to use the camera to capture foot images." }
+      ],
+      [
+        "expo-image-picker",
+        { "photosPermission": "Allow HV Detection to access your photos to upload foot images." }
+      ]
+    ],
+    "experiments": { "typedRoutes": false }
+  }
+}
