@@ -16,15 +16,14 @@ export function normalise(uri: string, base64?: string | null, mimeType?: string
   return { uri, base64: b64, mimeType: mime };
 }
 
-export async function pickFromLibrary(aspect: [number, number] = [1, 1]): Promise<PickedImage | null> {
+/** Opens the gallery / file chooser. Cropping is done afterwards by <ImageCropper> (works on web too). */
+export async function pickFromLibrary(): Promise<PickedImage | null> {
   const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
   if (!perm.granted) throw new Error('Photo library permission denied.');
   const result = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ['images'],
-    allowsEditing: true,
-    aspect,
-    quality: 0.8,
-    base64: true,
+    allowsEditing: false,
+    quality: 1,
   });
   if (result.canceled || !result.assets?.length) return null;
   const a = result.assets[0];
@@ -32,14 +31,27 @@ export async function pickFromLibrary(aspect: [number, number] = [1, 1]): Promis
 }
 
 /** Uploads base64 image to Supabase Storage at "<userId>/<name>" and returns the object path. */
-export async function uploadImage(bucket: 'avatars' | 'scans', userId: string, img: PickedImage) {
+export async function uploadImage(bucket: 'avatars' | 'scans', userId: string, img: PickedImage, suffix = '') {
   const ext = img.mimeType.split('/')[1]?.replace('jpeg', 'jpg') ?? 'jpg';
-  const path = `${userId}/${Date.now()}.${ext}`;
+  const path = `${userId}/${Date.now()}${suffix}.${ext}`;
   const { error } = await supabase.storage
     .from(bucket)
     .upload(path, decode(img.base64), { contentType: img.mimeType, upsert: true });
   if (error) throw error;
   return path;
+}
+
+/** Temporary links for private scan images (default 1 hour). Missing paths map to null. */
+export async function signedUrls(paths: (string | null | undefined)[], expiresIn = 3600) {
+  const valid = paths.filter((p): p is string => !!p);
+  const out: Record<string, string> = {};
+  if (!valid.length) return out;
+  const { data, error } = await supabase.storage.from('scans').createSignedUrls(valid, expiresIn);
+  if (error) throw error;
+  data?.forEach((d) => {
+    if (d.path && d.signedUrl) out[d.path] = d.signedUrl;
+  });
+  return out;
 }
 
 export function publicUrl(bucket: 'avatars', path: string) {

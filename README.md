@@ -1,4 +1,5 @@
-# Automated Hallux Valgus (HV) Detection System
+# ClickFoot
+### Early Detection of Hallux Valgus Deformity using Deep Learning
 
 Cross-platform app (iOS · Android · Web) built with **Expo Router + TypeScript**, **Supabase** (Auth, Postgres, Storage) and a **FastAPI + PyTorch** server for your trained `model.pth` (ResNet-50, 3 classes).
 
@@ -95,7 +96,7 @@ Restart `npx expo start -c` after changing `.env`.
 ---
 
 ## How it works
-- **Landing (`/`)**: animated gradient hero titled "Welcome to Automated HV Detection", seven informational sections (definition & stages, 3 problem statements, 3 research questions, 3 objectives, scope, significance, symptoms/risks/prevention), each with an image that zooms on hover/press and entrance animations, plus an "Into the System" CTA with Login/Register.
+- **Landing (`/`)**: animated gradient hero titled "Welcome to ClickFoot" under the project title, seven informational sections (definition & stages, 3 problem statements, 3 research questions, 3 objectives, scope, significance, symptoms/risks/prevention), each with an image that zooms on hover/press and entrance animations, plus an "Into the System" CTA with Login/Register.
 - **Register** collects name, age, email and password; `signUp` passes name and age as metadata and the DB trigger creates the `profiles` row. **Login** redirects to `/detect`.
 - **Detect** shows a fixed 300×300 preview. The camera modal has a fixed 300×300 capture frame (works on web via the browser camera). **Detect** posts base64 to `/predict/base64`, shows the status with an animated confidence bar and all class probabilities, then uploads the image to `scans/<uid>/…` and inserts a `detections` row.
 - **Profile** shows a circular avatar (upload or camera → `avatars` bucket), name, age, weight, height, a BMI status badge and the history table (Date · Status · Confidence %). Name and age can be edited. **Logout** returns to the landing page.

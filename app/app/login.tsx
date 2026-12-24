@@ -4,7 +4,7 @@ import { Redirect, useRouter } from 'expo-router';
 import { Screen } from '@/components/Screen';
 import { AuthCard } from '@/components/AuthCard';
 import { Alert, Button, Input, T } from '@/components/ui';
-import { supabase } from '@/lib/supabase';
+import { resolveLoginEmail, supabase, USERNAME_RE } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 import { IMAGES } from '@/constants/images';
 import { colors, fonts } from '@/theme';
@@ -14,9 +14,9 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export default function Login() {
   const router = useRouter();
   const { session } = useAuth();
-  const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
+  const [errors, setErrors] = useState<{ username?: string; password?: string }>({});
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [showPw, setShowPw] = useState(false);
@@ -25,24 +25,46 @@ export default function Login() {
 
   const submit = async () => {
     const e: typeof errors = {};
-    if (!EMAIL_RE.test(email.trim())) e.email = 'Enter a valid email address.';
+    const id = username.trim();
+    const isEmail = id.includes('@');
+    if (!id) e.username = 'Enter your username.';
+    else if (isEmail ? !EMAIL_RE.test(id) : !USERNAME_RE.test(id.toLowerCase()))
+      e.username = 'Usernames are 3–20 characters: letters, numbers or _.';
     if (password.length < 6) e.password = 'Password must be at least 6 characters.';
     setErrors(e);
     setError('');
     if (Object.keys(e).length) return;
 
     setLoading(true);
-    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-    setLoading(false);
-    if (error) return setError(error.message);
-    router.replace('/detect');
+    try {
+      const email = await resolveLoginEmail(id);
+      // Same message for unknown username and wrong password (don't reveal which usernames exist).
+      if (!email) throw new Error('Invalid username or password.');
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) throw new Error(error.message === 'Invalid login credentials' ? 'Invalid username or password.' : error.message);
+      router.replace('/detect');
+    } catch (err: any) {
+      setError(err.message ?? 'Login failed.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
     <Screen variant="public">
-      <AuthCard title="Welcome back" subtitle="Log in to continue to your HV detection dashboard." icon="log-in-outline" image={IMAGES.bunionPhoto}>
+      <AuthCard title="Welcome back" subtitle="Log in with your username to continue to ClickFoot." icon="log-in-outline" image={IMAGES.bunionPhoto}>
         <Alert message={error} />
-        <Input label="Email" icon="mail-outline" placeholder="you@example.com" autoCapitalize="none" keyboardType="email-address" value={email} onChangeText={setEmail} error={errors.email} />
+        <Input
+          label="Username"
+          icon="at-outline"
+          placeholder="e.g. nas_kamal"
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="username"
+          value={username}
+          onChangeText={setUsername}
+          error={errors.username}
+        />
         <Input
           label="Password"
           icon="lock-closed-outline"
@@ -51,6 +73,7 @@ export default function Login() {
           value={password}
           onChangeText={setPassword}
           error={errors.password}
+          autoComplete="current-password"
           onSubmitEditing={submit}
         />
         <Pressable onPress={() => setShowPw((s) => !s)} style={{ alignSelf: 'flex-end', marginTop: -8, marginBottom: 16 }}>
