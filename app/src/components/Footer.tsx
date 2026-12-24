@@ -30,7 +30,7 @@ export function Footer({ links }: { links: NavLink[] }) {
           ))}
         </View>
       </View>
-      <Text style={styles.copy}>© {new Date().getFullYear()} Automated HV Detection System</Text>
+      <Text style={styles.copy}>© {new Date().getFullYear()} ClickFoot · Early Detection of Hallux Valgus Deformity using Deep Learning</Text>
     </LinearGradient>
   );
 }

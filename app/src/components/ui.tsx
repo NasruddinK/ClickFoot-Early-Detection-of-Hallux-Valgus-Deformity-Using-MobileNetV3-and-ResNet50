@@ -27,13 +27,15 @@ export function T({
   variant = 'body',
   style,
   color,
+  numberOfLines,
 }: {
   children: React.ReactNode;
   variant?: 'h1' | 'h2' | 'h3' | 'body' | 'small' | 'label';
   style?: StyleProp<TextStyle>;
   color?: string;
+  numberOfLines?: number;
 }) {
-  return <Text style={[typo[variant], color ? { color } : null, style]}>{children}</Text>;
+  return <Text numberOfLines={numberOfLines} style={[typo[variant], color ? { color } : null, style]}>{children}</Text>;
 }
 
 const typo = StyleSheet.create({
