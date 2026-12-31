@@ -18,9 +18,15 @@ export const PUBLIC_LINKS: NavLink[] = [
 
 export const APP_LINKS: NavLink[] = [
   { label: 'Detection', href: '/detect', icon: 'scan-outline' },
+  { label: 'Progress', href: '/progress', icon: 'analytics-outline' },
+  { label: 'Care Guide', href: '/care-guide', icon: 'fitness-outline' },
+  { label: 'Clinics', href: '/clinics', icon: 'medkit-outline' },
+  { label: 'BMI', href: '/bmi', icon: 'calculator-outline' },
   { label: 'Profile', href: '/profile', icon: 'person-circle-outline' },
-  { label: 'BMI Calculator', href: '/bmi', icon: 'calculator-outline' },
 ];
+
+/** Extra links shown in the mobile sidebar and footer only (keeps the desktop top bar uncluttered). */
+export const APP_EXTRA_LINKS: NavLink[] = [{ label: 'Photo Guide', href: '/capture-guide', icon: 'camera-outline' }];
 
 export function Logo({ light }: { light?: boolean }) {
   return (
@@ -29,7 +35,7 @@ export function Logo({ light }: { light?: boolean }) {
         <Ionicons name="footsteps" size={18} color="#fff" />
       </LinearGradient>
       <Text style={[styles.logoText, light && { color: '#fff' }]}>
-        HV<Text style={{ color: colors.teal }}>Detect</Text>
+        Click<Text style={{ color: colors.teal }}>Foot</Text>
       </Text>
     </View>
   );
@@ -74,8 +80,8 @@ const styles = StyleSheet.create({
   inner: { width: '100%', maxWidth: MAX_WIDTH, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   logoIcon: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginRight: 8 },
   logoText: { fontFamily: fonts.bold, fontSize: 20, color: colors.primaryDark },
-  links: { flexDirection: 'row', gap: 6 },
-  link: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999 },
+  links: { flexDirection: 'row', gap: 2, flexShrink: 1, flexWrap: 'wrap', justifyContent: 'flex-end' },
+  link: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 999 },
   linkActive: { backgroundColor: '#EEF2FF' },
   linkText: { fontFamily: fonts.medium, fontSize: 14, color: colors.textMuted },
   burger: { padding: 6, borderRadius: 10, backgroundColor: '#EEF2FF' },

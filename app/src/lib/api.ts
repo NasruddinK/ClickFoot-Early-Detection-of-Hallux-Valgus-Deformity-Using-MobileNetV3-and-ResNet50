@@ -4,6 +4,16 @@ export type Prediction = {
   status: string;
   confidence: number; // 0-100
   probabilities: Record<string, number>;
+  gradcam?: string; // data URI: Grad-CAM heatmap blended on the photo
+  heatmap?: string; // data URI: Grad-CAM heatmap only
+  quality?: {
+    brightness: number;
+    contrast: number;
+    sharpness: number;
+    score: number;
+    ok: boolean;
+    warnings: string[];
+  };
 };
 
 /** Sends a base64 image to the FastAPI PyTorch model server. Works on web, iOS and Android. */
@@ -14,7 +24,7 @@ export async function predictHV(base64Image: string): Promise<Prediction> {
     const res = await fetch(`${API_URL}/predict/base64`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ image: base64Image }),
+      body: JSON.stringify({ image: base64Image, gradcam: true }),
       signal: controller.signal,
     });
     if (!res.ok) {

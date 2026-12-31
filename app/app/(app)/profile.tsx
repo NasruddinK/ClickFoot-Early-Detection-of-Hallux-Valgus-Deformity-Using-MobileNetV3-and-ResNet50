@@ -1,18 +1,21 @@
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
-import Animated, { FadeInDown, FadeInRight } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeInRight, FadeOutLeft } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Screen } from '@/components/Screen';
 import { CameraModal } from '@/components/CameraModal';
+import { ImageCropper } from '@/components/ImageCropper';
 import { statusColor } from '@/components/ConfidenceBar';
 import { Alert, Badge, Button, Card, Input, T, usePressScale } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
 import { useResponsive } from '@/hooks/useResponsive';
 import { bmiColor, BmiStatus } from '@/lib/bmi';
 import { PickedImage, pickFromLibrary, publicUrl, uploadImage } from '@/lib/image';
-import { Detection, supabase } from '@/lib/supabase';
+import { Detection, supabase, USERNAME_RE } from '@/lib/supabase';
+import { confirmAsync } from '@/lib/confirm';
+import { deleteScans } from '@/lib/history';
 import { colors, fonts, gradients, radius } from '@/theme';
 
 const AVATAR = 130;
@@ -42,6 +45,7 @@ export default function Profile() {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState('');
   const [age, setAge] = useState('');
+  const [username, setUsername] = useState('');
   const [error, setError] = useState('');
   const [msg, setMsg] = useState('');
   const avatarAnim = usePressScale(0.95, 1.05);
@@ -66,6 +70,71 @@ export default function Profile() {
     }, [loadHistory]),
   );
 
+  // ---- History: select & delete ----
+  const [selectMode, setSelectMode] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [deleting, setDeleting] = useState(false);
+  const [histMsg, setHistMsg] = useState('');
+  const [histErr, setHistErr] = useState('');
+  const allSelected = history.length > 0 && selected.size === history.length;
+
+  const toggleOne = (id: string) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      next.has(id) ? next.delete(id) : next.add(id);
+      return next;
+    });
+  const toggleAll = () => setSelected(allSelected ? new Set() : new Set(history.map((d) => d.id)));
+  const exitSelect = () => {
+    setSelectMode(false);
+    setSelected(new Set());
+  };
+
+  const runDelete = async (rows: Detection[]) => {
+    if (!session || !rows.length) return;
+    setDeleting(true);
+    setHistErr('');
+    setHistMsg('');
+    try {
+      const n = await deleteScans(session.user.id, rows);
+      const gone = new Set(rows.map((r) => r.id));
+      setHistory((h) => h.filter((d) => !gone.has(d.id)));
+      exitSelect();
+      setHistMsg(`${n} scan${n === 1 ? '' : 's'} deleted.`);
+    } catch (e: any) {
+      setHistErr(e.message ?? 'Could not delete.');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const deleteOne = async (d: Detection) => {
+    const when = new Date(d.created_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+    if (await confirmAsync('Delete this scan?', `${d.status} · ${when}\n\nThe photo, Grad-CAM image and result will be permanently removed.`)) {
+      runDelete([d]);
+    }
+  };
+
+  const deleteSelected = async () => {
+    const rows = history.filter((d) => selected.has(d.id));
+    if (!rows.length) return;
+    const label = rows.length === history.length ? `all ${rows.length} scans` : `${rows.length} scan${rows.length === 1 ? '' : 's'}`;
+    if (await confirmAsync(`Delete ${label}?`, 'Their photos, Grad-CAM images and results will be permanently removed. This cannot be undone.')) {
+      runDelete(rows);
+    }
+  };
+
+  const [cropUri, setCropUri] = useState<string | null>(null);
+
+  const pickAvatar = async () => {
+    try {
+      const img = await pickFromLibrary();
+      if (img) setCropUri(img.uri);
+    } catch (e: any) {
+      setError(e.message);
+    }
+  };
+
   const saveAvatar = async (img: PickedImage | null) => {
     if (!img || !session) return;
     setUploading(true);
@@ -87,8 +156,15 @@ export default function Profile() {
     const a = Number(age);
     if (name.trim().length < 2) return setError('Please enter your full name.');
     if (!Number.isInteger(a) || a < 1 || a > 120) return setError('Enter a valid age (1–120).');
-    const { error } = await supabase.from('profiles').update({ full_name: name.trim(), age: a }).eq('id', session!.user.id);
-    if (error) return setError(error.message);
+    const u = username.trim().toLowerCase();
+    if (!USERNAME_RE.test(u)) return setError('Username: 3–20 characters, lowercase letters, numbers or _.');
+    const { error } = await supabase
+      .from('profiles')
+      .update({ full_name: name.trim(), age: a, username: u })
+      .eq('id', session!.user.id);
+    if (error) {
+      return setError(error.code === '23505' ? 'This username is already taken.' : error.message);
+    }
     setError('');
     setEditing(false);
     setMsg('Profile updated.');
@@ -115,7 +191,7 @@ export default function Profile() {
               {/* 1. Avatar + name/age */}
               <View style={{ alignItems: isDesktop ? 'flex-start' : 'center', marginTop: -AVATAR / 2 }}>
                 <Animated.View style={avatarAnim.style}>
-                  <Pressable onPress={() => pickFromLibrary([1, 1]).then(saveAvatar).catch((e) => setError(e.message))} {...avatarAnim.handlers} style={styles.avatar}>
+                  <Pressable onPress={pickAvatar} {...avatarAnim.handlers} style={styles.avatar}>
                     {profile?.avatar_url ? (
                       <Image source={{ uri: profile.avatar_url }} style={StyleSheet.absoluteFill} />
                     ) : (
@@ -129,7 +205,7 @@ export default function Profile() {
                   </Pressable>
                 </Animated.View>
                 <View style={styles.avatarBtns}>
-                  <Pressable onPress={() => pickFromLibrary([1, 1]).then(saveAvatar).catch((e) => setError(e.message))} style={styles.chip}>
+                  <Pressable onPress={pickAvatar} style={styles.chip}>
                     <Ionicons name="image-outline" size={15} color={colors.primary} />
                     <T variant="small" color={colors.primary}>Upload</T>
                   </Pressable>
@@ -144,6 +220,14 @@ export default function Profile() {
                 {editing ? (
                   <View>
                     <Input label="Full name" value={name} onChangeText={setName} icon="person-outline" />
+                    <Input
+                      label="Username (used to log in)"
+                      value={username}
+                      onChangeText={(v) => setUsername(v.toLowerCase().replace(/[^a-z0-9_]/g, ''))}
+                      icon="at-outline"
+                      autoCapitalize="none"
+                      maxLength={20}
+                    />
                     <Input label="Age" value={age} onChangeText={setAge} keyboardType="number-pad" icon="calendar-outline" maxLength={3} />
                     <View style={{ flexDirection: 'row', gap: 10 }}>
                       <Button title="Save" icon="checkmark" onPress={saveDetails} />
@@ -153,11 +237,17 @@ export default function Profile() {
                 ) : (
                   <View style={{ alignItems: isDesktop ? 'flex-start' : 'center' }}>
                     <T variant="h2">{profile?.full_name || 'Your name'}</T>
+                    {profile?.username ? (
+                      <T variant="body" color={colors.primary} style={{ fontFamily: fonts.medium }}>@{profile.username}</T>
+                    ) : (
+                      <T variant="small" color={colors.amber}>No username yet — tap “Edit details” to set one</T>
+                    )}
                     <T variant="small">{profile?.email ?? session?.user.email}</T>
                     <Pressable
                       onPress={() => {
                         setName(profile?.full_name ?? '');
                         setAge(profile?.age ? String(profile.age) : '');
+                        setUsername(profile?.username ?? '');
                         setEditing(true);
                       }}
                       style={[styles.chip, { marginTop: 8 }]}
@@ -197,39 +287,123 @@ export default function Profile() {
 
       {/* 6. History */}
       <Card delay={150} style={{ marginTop: 22 }}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-          <T variant="h3">History of detection</T>
-          <Pressable onPress={loadHistory} style={styles.chip}>
-            <Ionicons name="refresh" size={15} color={colors.primary} />
-            <T variant="small" color={colors.primary}>Refresh</T>
-          </Pressable>
+        <View style={styles.histHead}>
+          <View style={{ flexShrink: 1 }}>
+            <T variant="h3">History of detection</T>
+            <T variant="small">
+              {selectMode ? `${selected.size} selected` : 'Tap a row to open its Grad-CAM report'}
+            </T>
+          </View>
+          <View style={styles.histActions}>
+            {selectMode ? (
+              <>
+                <Pressable onPress={toggleAll} style={styles.chip}>
+                  <Ionicons name={allSelected ? 'checkbox' : 'square-outline'} size={15} color={colors.primary} />
+                  <T variant="small" color={colors.primary}>{allSelected ? 'Clear all' : 'Select all'}</T>
+                </Pressable>
+                <Pressable
+                  onPress={deleteSelected}
+                  disabled={!selected.size || deleting}
+                  style={[styles.chip, styles.dangerChip, (!selected.size || deleting) && { opacity: 0.45 }]}
+                >
+                  {deleting ? <ActivityIndicator size="small" color="#fff" /> : <Ionicons name="trash" size={15} color="#fff" />}
+                  <T variant="small" color="#fff" style={{ fontFamily: fonts.semibold }}>Delete ({selected.size})</T>
+                </Pressable>
+                <Pressable onPress={exitSelect} style={styles.chip}>
+                  <T variant="small" color={colors.primary}>Cancel</T>
+                </Pressable>
+              </>
+            ) : (
+              <>
+                {history.length > 0 && (
+                  <Pressable onPress={() => setSelectMode(true)} style={styles.chip}>
+                    <Ionicons name="checkmark-done-outline" size={15} color={colors.primary} />
+                    <T variant="small" color={colors.primary}>Select</T>
+                  </Pressable>
+                )}
+                <Pressable onPress={loadHistory} style={styles.chip}>
+                  <Ionicons name="refresh" size={15} color={colors.primary} />
+                  <T variant="small" color={colors.primary}>Refresh</T>
+                </Pressable>
+              </>
+            )}
+          </View>
         </View>
+        <Alert message={histErr} />
+        <Alert message={histMsg} type="success" />
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ minWidth: '100%' }}>
-          <View style={{ minWidth: 420, flex: 1 }}>
+          <View style={{ minWidth: 440, flex: 1 }}>
             <View style={[styles.tr, styles.th]}>
+              {selectMode && <View style={{ width: 34 }} />}
               <T style={[styles.cell, styles.thText, { flex: 1.4 }]}>Date</T>
               <T style={[styles.cell, styles.thText]}>Status</T>
               <T style={[styles.cell, styles.thText, { textAlign: 'right' }]}>Confidence %</T>
+              <View style={{ width: selectMode ? 8 : 60 }} />
             </View>
             {loadingHistory ? (
               <ActivityIndicator color={colors.primary} style={{ margin: 24 }} />
             ) : history.length === 0 ? (
               <T style={{ textAlign: 'center', padding: 24 }}>No detections yet — run your first scan on the Detection page.</T>
             ) : (
-              history.map((d, i) => (
-                <Animated.View key={d.id} entering={FadeInRight.delay(Math.min(i, 10) * 50)} style={[styles.tr, i % 2 === 1 && { backgroundColor: '#F8F9FF' }]}>
-                  <T style={[styles.cell, { flex: 1.4, color: colors.text }]}>
-                    {new Date(d.created_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
-                  </T>
-                  <View style={styles.cell}><Badge label={d.status} color={statusColor(d.status)} /></View>
-                  <T style={[styles.cell, { textAlign: 'right', fontFamily: fonts.semibold, color: colors.text }]}>
-                    {Number(d.confidence).toFixed(2)}%
-                  </T>
-                </Animated.View>
-              ))
+              history.map((d, i) => {
+                const isSel = selected.has(d.id);
+                return (
+                  <Animated.View key={d.id} entering={FadeInRight.delay(Math.min(i, 10) * 50)} exiting={FadeOutLeft.duration(250)}>
+                    <Pressable
+                      onPress={() =>
+                        selectMode ? toggleOne(d.id) : router.push({ pathname: '/scan-detail', params: { id: d.id } })
+                      }
+                      onLongPress={() => {
+                        if (!selectMode) setSelectMode(true);
+                        toggleOne(d.id);
+                      }}
+                      style={({ pressed, hovered }: any) => [
+                        styles.tr,
+                        i % 2 === 1 && { backgroundColor: '#F8F9FF' },
+                        (pressed || hovered) && { backgroundColor: '#EEF2FF' },
+                        isSel && { backgroundColor: '#FEE2E2' },
+                      ]}
+                      accessibilityRole={selectMode ? 'checkbox' : 'button'}
+                      accessibilityState={selectMode ? { checked: isSel } : undefined}
+                      accessibilityLabel={`Scan from ${new Date(d.created_at).toLocaleString()}`}
+                    >
+                      {selectMode && (
+                        <View style={{ width: 34, alignItems: 'center' }}>
+                          <Ionicons name={isSel ? 'checkbox' : 'square-outline'} size={20} color={isSel ? colors.red : colors.textMuted} />
+                        </View>
+                      )}
+                      <T style={[styles.cell, { flex: 1.4, color: colors.text }]}>
+                        {new Date(d.created_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
+                      </T>
+                      <View style={styles.cell}><Badge label={d.status} color={statusColor(d.status)} /></View>
+                      <T style={[styles.cell, { textAlign: 'right', fontFamily: fonts.semibold, color: colors.text }]}>
+                        {Number(d.confidence).toFixed(2)}%
+                      </T>
+                      {!selectMode ? (
+                        <View style={{ flexDirection: 'row', alignItems: 'center', width: 60, justifyContent: 'flex-end', gap: 4 }}>
+                          <Pressable
+                            onPress={() => deleteOne(d)}
+                            hitSlop={8}
+                            style={styles.rowTrash}
+                            accessibilityLabel="Delete this scan"
+                          >
+                            <Ionicons name="trash-outline" size={16} color={colors.red} />
+                          </Pressable>
+                          <Ionicons name="chevron-forward" size={16} color={colors.textMuted} style={{ marginRight: 4 }} />
+                        </View>
+                      ) : (
+                        <View style={{ width: 8 }} />
+                      )}
+                    </Pressable>
+                  </Animated.View>
+                );
+              })
             )}
           </View>
         </ScrollView>
+        {!selectMode && history.length > 0 && (
+          <T variant="small" style={{ marginTop: 8, fontStyle: 'italic' }}>Tip: long-press a row to start selecting.</T>
+        )}
       </Card>
 
       {/* Logout */}
@@ -237,12 +411,27 @@ export default function Profile() {
         <Button title="Logout" variant="coral" icon="log-out-outline" onPress={logout} style={{ minWidth: 200 }} />
       </View>
 
-      <CameraModal visible={camera} onClose={() => setCamera(false)} onCapture={saveAvatar} facing="front" title="Take profile photo" />
+      <CameraModal visible={camera} onClose={() => setCamera(false)} onCapture={(img) => setCropUri(img.uri)} facing="front" title="Take profile photo" />
+      <ImageCropper
+        uri={cropUri}
+        shape="circle"
+        title="Adjust profile photo"
+        outputSize={512}
+        onCancel={() => setCropUri(null)}
+        onDone={(img) => {
+          setCropUri(null);
+          saveAvatar(img);
+        }}
+      />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  histHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, gap: 10, flexWrap: 'wrap' },
+  histActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' },
+  dangerChip: { backgroundColor: colors.red },
+  rowTrash: { padding: 6, borderRadius: 999, backgroundColor: '#FEF2F2' },
   avatar: {
     width: AVATAR,
     height: AVATAR,

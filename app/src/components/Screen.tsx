@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { colors, MAX_WIDTH } from '@/theme';
 import { useAuth } from '@/context/AuthContext';
-import { APP_LINKS, Header, PUBLIC_LINKS } from './Header';
+import { APP_EXTRA_LINKS, APP_LINKS, Header, PUBLIC_LINKS } from './Header';
 import { Footer } from './Footer';
 import { Sidebar } from './Sidebar';
 
@@ -21,6 +21,7 @@ export function Screen({
   const { signOut } = useAuth();
   const router = useRouter();
   const links = variant === 'app' ? APP_LINKS : PUBLIC_LINKS;
+  const allLinks = variant === 'app' ? [...APP_LINKS, ...APP_EXTRA_LINKS] : PUBLIC_LINKS; // sidebar + footer
 
   const logout = async () => {
     await signOut();
@@ -32,9 +33,9 @@ export function Screen({
       <Header links={links} onMenu={() => setMenu(true)} />
       <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
         <View style={contained ? styles.container : { flex: 1 }}>{children}</View>
-        <Footer links={links} />
+        <Footer links={allLinks} />
       </ScrollView>
-      <Sidebar open={menu} onClose={() => setMenu(false)} links={links} onLogout={variant === 'app' ? logout : undefined} />
+      <Sidebar open={menu} onClose={() => setMenu(false)} links={allLinks} onLogout={variant === 'app' ? logout : undefined} />
     </View>
   );
 }

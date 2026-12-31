@@ -1,0 +1,7 @@
+# Files EAS Build should NOT upload. (.env is intentionally NOT listed, so the
+# EXPO_PUBLIC_* Supabase/API values are included in cloud builds. Those values are public by design.)
+node_modules/
+.expo/
+dist/
+web-build/
+*.log

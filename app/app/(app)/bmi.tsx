@@ -57,19 +57,26 @@ export default function BmiPage() {
   const save = async () => {
     if (!result || !session) return;
     setSaving(true);
-    const { error } = await supabase
-      .from('profiles')
-      .update({
-        weight_kg: parseFloat(weight.replace(',', '.')),
-        height_cm: parseFloat(height.replace(',', '.')),
-        bmi: result.bmi,
-        bmi_status: result.status,
-      })
-      .eq('id', session.user.id);
+    const values = {
+      weight_kg: parseFloat(weight.replace(',', '.')),
+      height_cm: parseFloat(height.replace(',', '.')),
+      bmi: result.bmi,
+      bmi_status: result.status,
+    };
+    const { error } = await supabase.from('profiles').update(values).eq('id', session.user.id);
+    if (error) {
+      setSaving(false);
+      return setError(error.message);
+    }
+    // History for the Progress page (non-fatal if the v2 migration hasn't been run yet).
+    const { error: logErr } = await supabase.from('bmi_logs').insert({ user_id: session.user.id, ...values });
     setSaving(false);
-    if (error) return setError(error.message);
     await refreshProfile();
-    setMsg('Saved! Your profile now shows the updated BMI.');
+    setMsg(
+      logErr
+        ? 'Saved to your profile (BMI history not available yet — run migration_v2_pages.sql).'
+        : 'Saved! Your profile and progress history now show the updated BMI.',
+    );
   };
 
   const color = result ? bmiColor[result.status] : colors.primary;
@@ -85,14 +92,14 @@ export default function BmiPage() {
       </Animated.View>
 
       <View style={[{ gap: 20 }, isDesktop && { flexDirection: 'row', alignItems: 'flex-start' }]}>
-        <Card style={{ flex: 1 }} delay={100}>
+        <Card style={{ flex: isDesktop ? 1 : undefined }} delay={100}>
           <T variant="h3" style={{ marginBottom: 14 }}>Your measurements</T>
           <Input label="Weight (kg)" icon="barbell-outline" placeholder="e.g. 65" keyboardType="decimal-pad" value={weight} onChangeText={setWeight} error={errors.w} />
           <Input label="Height (cm)" icon="resize-outline" placeholder="e.g. 170" keyboardType="decimal-pad" value={height} onChangeText={setHeight} error={errors.h} onSubmitEditing={calculate} />
           <Button title="Calculate" icon="calculator-outline" onPress={calculate} />
         </Card>
 
-        <Card style={{ flex: 1 }} delay={200}>
+        <Card style={{ flex: isDesktop ? 1 : undefined }} delay={200}>
           <T variant="h3" style={{ marginBottom: 14 }}>Result</T>
           <Alert message={error} />
           <Alert message={msg} type="success" />

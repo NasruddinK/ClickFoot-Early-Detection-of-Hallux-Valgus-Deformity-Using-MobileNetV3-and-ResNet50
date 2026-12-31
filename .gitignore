@@ -1,0 +1,20 @@
+# secrets
+.env
+.env.*
+!.env.example
+
+# model weights
+*.pth
+
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+
+# Expo / Node
+node_modules/
+.expo/
+dist/
+*.log
+.DS_Store

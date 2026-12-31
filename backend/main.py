@@ -11,7 +11,10 @@ Endpoints:
 
 Both predict endpoints return:
     {"status": "Normal", "confidence": 97.42,
-     "probabilities": {"Normal": 97.42, "Early HV": 2.1, "Severe HV": 0.48}}
+     "probabilities": {"Normal": 97.42, "Early HV": 2.1, "Severe HV": 0.48},
+     "gradcam": "data:image/jpeg;base64,...",   # Grad-CAM overlay on the photo
+     "heatmap": "data:image/jpeg;base64,..."}   # Grad-CAM heatmap only
+Pass gradcam=false (JSON field or ?gradcam=false) to skip Grad-CAM.
 """
 import base64
 import io
@@ -23,11 +26,13 @@ import torch.nn.functional as F
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageOps, UnidentifiedImageError
 from pydantic import BaseModel
 from torchvision import transforms
 
+from gradcam import compute_cam, render as render_cam
 from model_def import NUM_CLASSES, build_model
+from quality import check_quality
 
 load_dotenv()
 
@@ -36,7 +41,7 @@ MODEL_PATH = os.getenv("MODEL_PATH", "model.pth")
 # torchvision ImageFolder sorts folder names alphabetically, e.g. folders
 # "early", "normal", "severe" -> index 0=early, 1=normal, 2=severe.
 CLASS_NAMES: List[str] = [
-    c.strip() for c in os.getenv("CLASS_NAMES", "Normal,Early HV,Severe HV").split(",")
+    c.strip() for c in os.getenv("CLASS_NAMES", "Early HV,Normal,Severe HV").split(",")
 ]
 IMG_SIZE = int(os.getenv("IMG_SIZE", "224"))
 ALLOWED_ORIGINS = os.getenv("ALLOWED_ORIGINS", "*").split(",")
@@ -76,7 +81,11 @@ preprocess = transforms.Compose(
     ]
 )
 
-app = FastAPI(title="Automated HV Detection API", version="1.0.0")
+app = FastAPI(
+    title="ClickFoot API",
+    description="Early Detection of Hallux Valgus Deformity using Deep Learning (ResNet-50 + Grad-CAM)",
+    version="1.1.0",
+)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,
@@ -87,23 +96,37 @@ app.add_middleware(
 
 class Base64Request(BaseModel):
     image: str
+    gradcam: bool = True
 
 
-def predict_image(image: Image.Image) -> Dict:
-    tensor = preprocess(image.convert("RGB")).unsqueeze(0).to(device)
-    with torch.no_grad():
-        probs = F.softmax(model(tensor), dim=1)[0].cpu()
-    idx = int(torch.argmax(probs))
-    return {
+def predict_image(image: Image.Image, with_gradcam: bool = True) -> Dict:
+    image = image.convert("RGB")
+    tensor = preprocess(image).unsqueeze(0).to(device)
+
+    if with_gradcam:
+        probs, idx, cam = compute_cam(model, tensor)
+    else:
+        with torch.no_grad():
+            probs = F.softmax(model(tensor), dim=1)[0].cpu()
+        idx = int(torch.argmax(probs))
+
+    result = {
         "status": CLASS_NAMES[idx],
         "confidence": round(float(probs[idx]) * 100, 2),
         "probabilities": {name: round(float(p) * 100, 2) for name, p in zip(CLASS_NAMES, probs)},
+        "quality": check_quality(image),  # brightness / contrast / blur warnings (never blocks)
     }
+    if with_gradcam:
+        overlay, heatmap = render_cam(image, cam)
+        result["gradcam"] = overlay   # data:image/jpeg;base64,... (heatmap blended on the photo)
+        result["heatmap"] = heatmap   # data:image/jpeg;base64,... (heatmap only)
+    return result
 
 
 def open_image(data: bytes) -> Image.Image:
     try:
-        return Image.open(io.BytesIO(data))
+        img = Image.open(io.BytesIO(data))
+        return ImageOps.exif_transpose(img)  # respect phone camera rotation
     except UnidentifiedImageError:
         raise HTTPException(status_code=400, detail="File is not a valid image.")
 
@@ -114,11 +137,11 @@ def health():
 
 
 @app.post("/predict")
-async def predict(file: UploadFile = File(...)):
+async def predict(file: UploadFile = File(...), gradcam: bool = True):
     data = await file.read()
     if not data:
         raise HTTPException(status_code=400, detail="Empty file.")
-    return predict_image(open_image(data))
+    return predict_image(open_image(data), gradcam)
 
 
 @app.post("/predict/base64")
@@ -128,4 +151,4 @@ def predict_base64(body: Base64Request):
         data = base64.b64decode(payload)
     except Exception:
         raise HTTPException(status_code=400, detail="Invalid base64 image.")
-    return predict_image(open_image(data))
+    return predict_image(open_image(data), body.gradcam)

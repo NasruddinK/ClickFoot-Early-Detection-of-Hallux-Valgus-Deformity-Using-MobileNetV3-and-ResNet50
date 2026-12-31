@@ -181,15 +181,18 @@ export default function Landing() {
           <View style={{ flex: isDesktop ? 1.2 : undefined }}>
             <Animated.View entering={FadeInDown.duration(700)} style={styles.pill}>
               <Ionicons name="sparkles" size={14} color={colors.cyan} />
-              <T variant="small" color="#E0E7FF" style={{ fontFamily: fonts.medium }}>AI-powered foot health screening</T>
+              <T variant="small" color="#E0E7FF" style={{ fontFamily: fonts.medium, flexShrink: 1 }}>Early Detection of Hallux Valgus Deformity using Deep Learning</T>
             </Animated.View>
             <Animated.Text entering={FadeInDown.delay(150).duration(800)} style={[styles.heroTitle, !isDesktop && { fontSize: 34, lineHeight: 44 }]}>
               Welcome to{'\n'}
-              <Text style={{ color: colors.cyan }}>Automated HV Detection</Text>
+              <Text style={{ color: colors.cyan }}>ClickFoot</Text>
             </Animated.Text>
-            <Animated.Text entering={FadeInDown.delay(300).duration(800)} style={styles.heroSub}>
-              Upload or capture a photo of your foot and our deep-learning model classifies Hallux Valgus
-              (bunion) severity in seconds — with a confidence score and saved history.
+            <Animated.Text entering={FadeInDown.delay(250).duration(800)} style={styles.heroTagline}>
+              Automated HV Detection — catch it early, in one click.
+            </Animated.Text>
+            <Animated.Text entering={FadeInDown.delay(350).duration(800)} style={styles.heroSub}>
+              Upload or capture a photo of your foot and our deep-learning model detects early signs of Hallux
+              Valgus (bunion) deformity in seconds — with a confidence score, Grad-CAM heatmap and saved history.
             </Animated.Text>
             <Animated.View entering={FadeInUp.delay(450).duration(800)} style={styles.heroBtns}>
               <Button
@@ -327,6 +330,7 @@ export default function Landing() {
 const styles = StyleSheet.create({
   hero: { paddingVertical: 56, paddingHorizontal: 18 },
   heroTitle: { fontFamily: fonts.bold, fontSize: 50, lineHeight: 62, color: '#fff', marginTop: 16 },
+  heroTagline: { fontFamily: fonts.semibold, fontSize: 18, lineHeight: 26, color: '#fff', marginTop: 10 },
   heroSub: { fontFamily: fonts.regular, fontSize: 16, lineHeight: 26, color: '#E0E7FF', marginTop: 14, maxWidth: 560 },
   heroBtns: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 26 },
   heroImg: { borderWidth: 4, borderColor: 'rgba(255,255,255,0.25)' },
