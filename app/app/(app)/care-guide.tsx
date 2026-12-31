@@ -110,7 +110,7 @@ export default function CareGuide() {
 
       <View style={[{ gap: 20 }, isDesktop && { flexDirection: 'row', alignItems: 'flex-start' }]}>
         {/* Plan + BMI */}
-        <View style={{ flex: 1, gap: 20 }}>
+        <View style={{ flex: isDesktop ? 1 : undefined, gap: 20 }}>
           <Card delay={80}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 }}>
               <Badge label={meta.label} color={meta.color} />
@@ -153,7 +153,7 @@ export default function CareGuide() {
         </View>
 
         {/* Exercises */}
-        <Card style={{ flex: 1.2 }} delay={120}>
+        <Card style={{ flex: isDesktop ? 1.2 : undefined }} delay={120}>
           <T variant="h3">Foot strengthening exercises</T>
           <T variant="small" style={{ marginBottom: 12 }}>Tap an exercise for step-by-step instructions. Stop if you feel sharp pain.</T>
           {exercises.map((ex) => {
@@ -186,13 +186,13 @@ export default function CareGuide() {
       </View>
 
       <View style={[{ gap: 20, marginTop: 20 }, isDesktop && { flexDirection: 'row', alignItems: 'flex-start' }]}>
-        <Card style={{ flex: 1 }} delay={160}>
+        <Card style={{ flex: isDesktop ? 1 : undefined }} delay={160}>
           <T variant="h3" style={{ marginBottom: 12 }}>Footwear selection</T>
           {FOOTWEAR.map((t) => (
             <TipRow key={t.title} tip={t} color={colors.primary} />
           ))}
         </Card>
-        <Card style={{ flex: 1 }} delay={220}>
+        <Card style={{ flex: isDesktop ? 1 : undefined }} delay={220}>
           <T variant="h3" style={{ marginBottom: 12 }}>{key === 'normal' ? 'Helpful extras' : 'Conservative aids'}</T>
           {aids.map((t) => (
             <TipRow key={t.title} tip={t} color={colors.coral} />

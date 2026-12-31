@@ -11,18 +11,18 @@ const commons = (file: string, width = 900) =>
   `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(file)}?width=${width}`;
 
 export const IMAGES = {
-  bunionPhoto: commons('Hallux_Valgus-Aspect_pré_op_décharge.JPG'),
-  bunionXray: commons('Hammerzehen-vorher.jpg'),
+  bunionPhoto: require('../../assets/login.png'),
+  bunionXray: require('../../assets/register.png'),
 };
 
 export const SECTION_IMAGES = {
-  hero: IMAGES.bunionXray,
-  definition: IMAGES.bunionPhoto,
-  problems: IMAGES.bunionXray,
-  questions: IMAGES.bunionPhoto,
-  objectives: IMAGES.bunionXray,
-  scope: IMAGES.bunionPhoto,
-  significance: IMAGES.bunionXray,
-  info: IMAGES.bunionPhoto,
-  cta: IMAGES.bunionXray,
+  hero: require('../../assets/hero.png'),
+  definition: require('../../assets/definition.png'),
+  problems: require('../../assets/problems.png'),
+  questions: require('../../assets/questions.png'),
+  objectives: require('../../assets/objectives.png'),
+  scope: require('../../assets/scope.png'),
+  significance: require('../../assets/significance.png'),
+  info: require('../../assets/info.png'),
+  cta: require('../../assets/cta.png'),
 };

@@ -1,10 +1,12 @@
 import { Platform } from 'react-native';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
+import { File, Paths } from 'expo-file-system';
 import { encode } from 'base64-arraybuffer';
 import { Detection, Profile } from './supabase';
 import { DISCLAIMER, formatDate, STATUS_META, statusKey } from './status';
 import { RED_FLAGS, STATUS_PLAN } from './care';
+import { saveAs } from './saveAs';
 
 /** Downloads an image and returns it as a data URI so it is embedded in the PDF (works offline, all platforms). */
 export async function toDataUri(url: string | null | undefined): Promise<string | null> {
@@ -118,20 +120,48 @@ export function buildReportHtml(opts: {
 </body></html>`;
 }
 
-/** Web: opens the browser print dialog (choose "Save as PDF"). Phone: creates a PDF and opens the share sheet. */
-export async function exportReportPdf(html: string, fileLabel = 'ClickFoot-report') {
+/** e.g. ClickFoot-report-2026-12-29-1103.pdf (scan date and time, so every report has its own name). */
+export function reportFileName(scanDate: string) {
+  const d = new Date(scanDate);
+  const n = (v: number) => String(v).padStart(2, '0');
+  return `ClickFoot-report-${d.getFullYear()}-${n(d.getMonth() + 1)}-${n(d.getDate())}-${n(d.getHours())}${n(d.getMinutes())}.pdf`;
+}
+
+/** Creates the PDF in the app's cache under a readable name (expo-print uses a random one). */
+async function createPdf(html: string, fileName: string) {
+  const { uri } = await Print.printToFileAsync({ html });
+  const named = new File(Paths.cache, fileName);
+  await new File(uri).copy(named, { overwrite: true });
+  return named.uri;
+}
+
+async function shareFile(uri: string, fileName: string) {
+  if (!(await Sharing.isAvailableAsync())) throw new Error('Sharing is not available on this device.');
+  await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: fileName });
+}
+
+/**
+ * Web: opens the browser print dialog (choose "Save as PDF").
+ * Android: opens the "Save as" screen. iPhone: opens the share sheet (choose "Save to Files").
+ * Resolves to true only when we know the file was saved.
+ */
+export async function downloadReportPdf(html: string, fileName: string): Promise<boolean> {
   if (Platform.OS === 'web') {
     const w = window.open('', '_blank');
     if (!w) throw new Error('Pop-up blocked — allow pop-ups for this site to download the PDF.');
     w.document.open();
     w.document.write(html.replace('</body>', '<script>window.onload=function(){setTimeout(function(){window.print()},300)}</script></body>'));
     w.document.close();
-    return;
+    w.document.title = fileName.replace(/\.pdf$/, ''); // browsers use the title as the suggested file name
+    return false;
   }
-  const { uri } = await Print.printToFileAsync({ html });
-  if (await Sharing.isAvailableAsync()) {
-    await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: fileLabel });
-  } else {
-    await Print.printAsync({ uri });
-  }
+  const uri = await createPdf(html, fileName);
+  const outcome = await saveAs(uri, fileName, 'application/pdf');
+  if (outcome === 'unavailable') await shareFile(uri, fileName);
+  return outcome === 'saved';
+}
+
+/** Phone only: sends the PDF to WhatsApp, email, etc. */
+export async function shareReportPdf(html: string, fileName: string) {
+  await shareFile(await createPdf(html, fileName), fileName);
 }

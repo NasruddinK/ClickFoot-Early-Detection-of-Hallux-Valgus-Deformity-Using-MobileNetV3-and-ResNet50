@@ -18,7 +18,7 @@ export function AuthCard({
   title: string;
   subtitle: string;
   icon: keyof typeof Ionicons.glyphMap;
-  image: string;
+  image: string | number;
   children: React.ReactNode;
 }) {
   const { isDesktop } = useResponsive();

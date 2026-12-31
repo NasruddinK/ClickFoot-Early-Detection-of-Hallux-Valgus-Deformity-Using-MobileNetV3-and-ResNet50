@@ -12,7 +12,7 @@ export function InteractiveImage({
   style,
   icon = 'footsteps',
 }: {
-  uri: string;
+  uri: string | number; // web link, or require('...') for a photo in assets
   height?: number;
   style?: StyleProp<ViewStyle>;
   icon?: keyof typeof Ionicons.glyphMap;
@@ -36,8 +36,8 @@ export function InteractiveImage({
         {!failed && (
           <Animated.View style={[StyleSheet.absoluteFill, imgStyle]}>
             <Image
-              source={{ uri }}
-              style={StyleSheet.absoluteFill}
+              source={typeof uri === 'string' ? { uri } : uri}
+              style={styles.photo}
               resizeMode="cover"
               onLoad={() => (opacity.value = withTiming(1, { duration: 600 }))}
               onError={() => setFailed(true)}
@@ -56,5 +56,7 @@ export function InteractiveImage({
 
 const styles = StyleSheet.create({
   wrap: { width: '100%', borderRadius: radius.lg, overflow: 'hidden' },
+  // Explicit size: photos from assets/ otherwise keep their own pixel width and leave a gap.
+  photo: { width: '100%', height: '100%' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 });

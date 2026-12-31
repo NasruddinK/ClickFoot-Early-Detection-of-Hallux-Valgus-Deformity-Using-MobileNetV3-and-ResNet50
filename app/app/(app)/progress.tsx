@@ -123,7 +123,7 @@ export default function Progress() {
         <>
           {/* Compare */}
           <View style={[{ gap: 20 }, isDesktop && { flexDirection: 'row', alignItems: 'flex-start' }]}>
-            <Card style={{ flex: 1 }} delay={80}>
+            <Card style={{ flex: isDesktop ? 1 : undefined }} delay={80}>
               <T variant="h3">Past vs current</T>
               <T variant="small" style={{ marginBottom: 12 }}>
                 {scans.length > 1 ? 'Tap a photo in the timeline to change the “Before” scan.' : 'Take another scan later to compare.'}
@@ -135,7 +135,7 @@ export default function Progress() {
             </Card>
 
             {/* Confidence trend chart */}
-            <Card style={{ flex: 1.2 }} delay={140}>
+            <Card style={{ flex: isDesktop ? 1.2 : undefined }} delay={140}>
               <T variant="h3">Result & confidence trend</T>
               <T variant="small" style={{ marginBottom: 10 }}>Bar height = model confidence · colour = predicted class</T>
               <TrendChart scans={scans} onPress={(s) => router.push({ pathname: '/scan-detail', params: { id: s.id } })} />
@@ -185,7 +185,7 @@ export default function Progress() {
 
       <View style={[{ gap: 20, marginTop: 20 }, isDesktop && { flexDirection: 'row', alignItems: 'flex-start' }]}>
         {/* Symptom log */}
-        <Card style={{ flex: 1.2 }} delay={240}>
+        <Card style={{ flex: isDesktop ? 1.2 : undefined }} delay={240}>
           <SymptomForm userId={session?.user.id} disabled={needsMigration} onSaved={load} />
           <T variant="label" style={{ marginTop: 18 }}>Recent check-ins</T>
           {symptoms.length === 0 ? (
@@ -218,7 +218,7 @@ export default function Progress() {
         </Card>
 
         {/* BMI history */}
-        <Card style={{ flex: 1 }} delay={300}>
+        <Card style={{ flex: isDesktop ? 1 : undefined }} delay={300}>
           <T variant="h3">BMI history</T>
           <T variant="small" style={{ marginBottom: 10 }}>Saved each time you press “Save to profile” on the BMI page.</T>
           {bmiLogs.length === 0 ? (

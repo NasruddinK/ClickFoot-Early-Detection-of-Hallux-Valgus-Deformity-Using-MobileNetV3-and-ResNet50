@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Image, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
@@ -10,7 +10,7 @@ import { Alert, Badge, Button, Card, T } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
 import { useResponsive } from '@/hooks/useResponsive';
 import { signedUrls } from '@/lib/image';
-import { buildReportHtml, exportReportPdf, toDataUri } from '@/lib/report';
+import { buildReportHtml, downloadReportPdf, reportFileName, shareReportPdf, toDataUri } from '@/lib/report';
 import { DISCLAIMER, formatDate, STATUS_META, statusKey } from '@/lib/status';
 import { Detection, supabase } from '@/lib/supabase';
 import { confirmAsync } from '@/lib/confirm';
@@ -29,7 +29,8 @@ export default function ScanDetail() {
   const [urls, setUrls] = useState<{ photo?: string; cam?: string }>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [pdfBusy, setPdfBusy] = useState(false);
+  const [pdfBusy, setPdfBusy] = useState<'download' | 'share' | null>(null);
+  const [pdfSaved, setPdfSaved] = useState('');
   const [mode, setMode] = useState<View3>('side');
   const [opacity, setOpacity] = useState(0.6);
 
@@ -76,18 +77,21 @@ export default function ScanDetail() {
     }
   };
 
-  const downloadPdf = async () => {
-    if (!scan) return;
-    setPdfBusy(true);
+  const makePdf = async (action: 'download' | 'share') => {
+    if (!scan || pdfBusy) return;
+    setPdfBusy(action);
+    setPdfSaved('');
     setError('');
     try {
       const [photo, gradcam] = await Promise.all([toDataUri(urls.photo), toDataUri(urls.cam)]);
       const html = buildReportHtml({ detection: scan, profile, photo, gradcam });
-      await exportReportPdf(html, `ClickFoot report ${formatDate(scan.created_at, false)}`);
+      const fileName = reportFileName(scan.created_at);
+      if (action === 'share') await shareReportPdf(html, fileName);
+      else if (await downloadReportPdf(html, fileName)) setPdfSaved(`Report saved as ${fileName}`);
     } catch (e: any) {
       setError(e.message ?? 'Could not create the PDF.');
     } finally {
-      setPdfBusy(false);
+      setPdfBusy(null);
     }
   };
 
@@ -132,7 +136,7 @@ export default function ScanDetail() {
 
       <View style={[{ gap: 20 }, isDesktop && { flexDirection: 'row', alignItems: 'flex-start' }]}>
         {/* RESULT */}
-        <Card style={{ flex: 1 }} delay={80}>
+        <Card style={{ flex: isDesktop ? 1 : undefined }} delay={80}>
           <T variant="h3" style={{ marginBottom: 12 }}>Predicted class</T>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <View style={[styles.statusIcon, { backgroundColor: meta.color + '1F' }]}>
@@ -170,7 +174,7 @@ export default function ScanDetail() {
         </Card>
 
         {/* IMAGES */}
-        <Card style={{ flex: 1.3 }} delay={160}>
+        <Card style={{ flex: isDesktop ? 1.3 : undefined }} delay={160}>
           <View style={styles.rowBetween}>
             <T variant="h3">Photo vs Grad-CAM</T>
             {urls.cam && (
@@ -238,8 +242,14 @@ export default function ScanDetail() {
         <T variant="small" style={{ marginBottom: 14 }}>
           Download a printable PDF with your details, the result, both images and care advice to show an orthopaedic doctor or podiatrist.
         </T>
+        {/* Shown here as well as at the top, because this is where the user is looking. */}
+        <Alert message={error} />
+        <Alert message={pdfSaved} type="success" />
         <View style={styles.actions}>
-          <Button title={pdfBusy ? 'Preparing PDF…' : 'Download / share PDF'} icon="document-text-outline" onPress={downloadPdf} loading={pdfBusy} style={{ flexGrow: 1 }} />
+          <Button title={pdfBusy === 'download' ? 'Preparing PDF…' : 'Download PDF'} icon="download-outline" onPress={() => makePdf('download')} loading={pdfBusy === 'download'} disabled={!!pdfBusy} style={{ flexGrow: 1 }} />
+          {Platform.OS !== 'web' && (
+            <Button title={pdfBusy === 'share' ? 'Preparing PDF…' : 'Share PDF'} variant="outline" icon="share-social-outline" onPress={() => makePdf('share')} loading={pdfBusy === 'share'} disabled={!!pdfBusy} style={{ flexGrow: 1 }} />
+          )}
           <Button title="Care guide" variant="outline" icon="fitness-outline" onPress={() => router.push('/care-guide')} style={{ flexGrow: 1 }} />
           {key !== 'normal' && (
             <Button title="Find a clinic" variant="outline" icon="medkit-outline" onPress={() => router.push('/clinics')} style={{ flexGrow: 1 }} />

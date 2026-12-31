@@ -155,7 +155,7 @@ export default function Clinics() {
 
       <View style={[{ gap: 20 }, isDesktop && { flexDirection: 'row', alignItems: 'flex-start' }]}>
         {/* Services */}
-        <View style={{ flex: 1.4, gap: 12 }}>
+        <View style={{ flex: isDesktop ? 1.4 : undefined, gap: 12 }}>
           <T variant="h3">Search near you</T>
           {SERVICES.map((s, i) => {
             const isRec = !!key && s.bestFor.includes(key) && key !== 'normal';
@@ -181,7 +181,7 @@ export default function Clinics() {
         </View>
 
         {/* Hospitals + what to bring */}
-        <View style={{ flex: 1, gap: 20 }}>
+        <View style={{ flex: isDesktop ? 1 : undefined, gap: 20 }}>
           <Card delay={140}>
             <T variant="h3">Public & teaching hospitals</T>
             <T variant="small" style={{ marginBottom: 10 }}>

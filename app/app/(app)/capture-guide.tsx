@@ -99,7 +99,7 @@ export default function CaptureGuide() {
 
       <View style={[{ gap: 20, marginTop: 20 }, isDesktop && { flexDirection: 'row', alignItems: 'flex-start' }]}>
         {/* Auto check */}
-        <Card style={{ flex: 1 }} delay={120}>
+        <Card style={{ flex: isDesktop ? 1 : undefined }} delay={120}>
           <T variant="h3">Automatic quality check</T>
           <T variant="small" style={{ marginBottom: 12 }}>
             Every scan is checked on the server. If a problem is found you’ll see a warning with the result — retake the
@@ -119,7 +119,7 @@ export default function CaptureGuide() {
         </Card>
 
         {/* Interactive checklist */}
-        <Card style={{ flex: 1 }} delay={180}>
+        <Card style={{ flex: isDesktop ? 1 : undefined }} delay={180}>
           <T variant="h3">Ready? Tick the checklist</T>
           <T variant="small" style={{ marginBottom: 12 }}>The same checklist appears before the camera opens.</T>
           <CaptureChecklist compact onAllChecked={setReady} />

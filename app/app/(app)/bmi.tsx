@@ -92,14 +92,14 @@ export default function BmiPage() {
       </Animated.View>
 
       <View style={[{ gap: 20 }, isDesktop && { flexDirection: 'row', alignItems: 'flex-start' }]}>
-        <Card style={{ flex: 1 }} delay={100}>
+        <Card style={{ flex: isDesktop ? 1 : undefined }} delay={100}>
           <T variant="h3" style={{ marginBottom: 14 }}>Your measurements</T>
           <Input label="Weight (kg)" icon="barbell-outline" placeholder="e.g. 65" keyboardType="decimal-pad" value={weight} onChangeText={setWeight} error={errors.w} />
           <Input label="Height (cm)" icon="resize-outline" placeholder="e.g. 170" keyboardType="decimal-pad" value={height} onChangeText={setHeight} error={errors.h} onSubmitEditing={calculate} />
           <Button title="Calculate" icon="calculator-outline" onPress={calculate} />
         </Card>
 
-        <Card style={{ flex: 1 }} delay={200}>
+        <Card style={{ flex: isDesktop ? 1 : undefined }} delay={200}>
           <T variant="h3" style={{ marginBottom: 14 }}>Result</T>
           <Alert message={error} />
           <Alert message={msg} type="success" />

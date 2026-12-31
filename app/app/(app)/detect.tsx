@@ -137,7 +137,7 @@ export default function Detect() {
 
       <View style={[styles.row, isDesktop && { flexDirection: 'row', alignItems: 'flex-start' }]}>
         {/* INPUT */}
-        <Card style={{ flex: 1 }} delay={100}>
+        <Card style={{ flex: isDesktop ? 1 : undefined }} delay={100}>
           <T variant="h3" style={{ marginBottom: 14 }}>1 · Image input</T>
           <Pressable onPress={upload} style={styles.preview}>
             {image ? (
@@ -164,7 +164,7 @@ export default function Detect() {
         </Card>
 
         {/* RESULT */}
-        <Card style={{ flex: 1 }} delay={200}>
+        <Card style={{ flex: isDesktop ? 1 : undefined }} delay={200}>
           <T variant="h3" style={{ marginBottom: 14 }}>2 · Detection result</T>
           <Alert message={error} />
           <Alert message={saved} type="success" />
